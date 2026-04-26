@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-server";
-import { validateSlotAvailable, validateNoActiveAppointmentWithDoctor } from "@/lib/appointments";
+import { validateNoActiveAppointmentWithDoctor } from "@/lib/appointments";
 
 export async function POST(req: NextRequest) {
   const token = req.headers.get("authorization")?.replace("Bearer ", "");
@@ -19,39 +19,52 @@ export async function POST(req: NextRequest) {
     .single();
   if (!patient) return NextResponse.json({ error: "Only patients can book appointments" }, { status: 403 });
 
-  const { slotId, doctorId } = await req.json();
-  if (!slotId || !doctorId)
-    return NextResponse.json({ error: "slotId and doctorId are required" }, { status: 400 });
+  let slotId: string;
+  try {
+    const body = await req.json();
+    slotId = body.slotId;
+  } catch {
+    return NextResponse.json({ error: "Invalid or missing JSON body" }, { status: 400 });
+  }
+  if (!slotId) return NextResponse.json({ error: "slotId is required" }, { status: 400 });
 
+  // Atomically claim the slot — only succeeds if is_booked is currently false
   const { data: slot } = await supabaseAdmin
     .from("slots")
-    .select("id, is_booked")
+    .update({ is_booked: true })
     .eq("id", slotId)
-    .single();
-  if (!slot) return NextResponse.json({ error: "Slot not found" }, { status: 404 });
+    .eq("is_booked", false)
+    .select("id, doctor_id")
+    .maybeSingle();
 
-  const slotError = validateSlotAvailable(slot.is_booked);
-  if (slotError) return NextResponse.json({ error: slotError }, { status: 409 });
+  if (!slot) return NextResponse.json({ error: "Slot is already booked" }, { status: 409 });
 
+  // Check for duplicate active appointment with the same doctor (doctor_id comes from slot, not client)
   const { data: existing } = await supabaseAdmin
     .from("appointments")
     .select("id")
     .eq("patient_id", user.id)
-    .eq("doctor_id", doctorId)
+    .eq("doctor_id", slot.doctor_id)
     .eq("status", "active")
     .maybeSingle();
 
   const duplicateError = validateNoActiveAppointmentWithDoctor(!!existing);
-  if (duplicateError) return NextResponse.json({ error: duplicateError }, { status: 409 });
+  if (duplicateError) {
+    // Release the slot we just claimed
+    await supabaseAdmin.from("slots").update({ is_booked: false }).eq("id", slotId);
+    return NextResponse.json({ error: duplicateError }, { status: 409 });
+  }
 
   const { data: appointment, error: insertError } = await supabaseAdmin
     .from("appointments")
-    .insert({ patient_id: user.id, doctor_id: doctorId, slot_id: slotId })
+    .insert({ patient_id: user.id, doctor_id: slot.doctor_id, slot_id: slotId })
     .select()
     .single();
-  if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
 
-  await supabaseAdmin.from("slots").update({ is_booked: true }).eq("id", slotId);
+  if (insertError) {
+    await supabaseAdmin.from("slots").update({ is_booked: false }).eq("id", slotId);
+    return NextResponse.json({ error: insertError.message }, { status: 500 });
+  }
 
   return NextResponse.json({ appointment });
 }

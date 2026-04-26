@@ -17,31 +17,33 @@ describe("Booking Flow", () => {
   beforeAll(async () => {
     // Sign in as patient2 — no pre-existing appointments from seed
     const client = createClient(supabaseUrl, supabaseAnonKey);
-    const {
-      data: { session },
-    } = await client.auth.signInWithPassword({
-      email: "patient2@test.com",
-      password: "patient123",
+    const { data: { session }, error: signInError } = await client.auth.signInWithPassword({
+      email: process.env.TEST_PATIENT2_EMAIL!,
+      password: process.env.TEST_PATIENT2_PASSWORD!,
     });
-    token = session!.access_token;
-    patientId = session!.user.id;
+    if (signInError || !session) throw new Error(`Sign-in failed: ${signInError?.message ?? "no session"}`);
+    token = session.access_token;
+    patientId = session.user.id;
 
     // Find any available slot
-    const { data: slot } = await supabaseAdmin
+    const { data: slot, error: slotError } = await supabaseAdmin
       .from("slots")
       .select("id, doctor_id")
       .eq("is_booked", false)
       .limit(1)
       .single();
-    slotId = slot!.id;
-    doctorId = slot!.doctor_id;
+    if (slotError || !slot) throw new Error("No available slot found for testing");
+    slotId = slot.id;
+    doctorId = slot.doctor_id;
   });
 
   afterAll(async () => {
     if (createdAppointmentId) {
       await supabaseAdmin.from("appointments").delete().eq("id", createdAppointmentId);
     }
-    await supabaseAdmin.from("slots").update({ is_booked: false }).eq("id", slotId);
+    if (slotId) {
+      await supabaseAdmin.from("slots").update({ is_booked: false }).eq("id", slotId);
+    }
   });
 
   it("creates an appointment in the database when a patient books an available slot", async () => {

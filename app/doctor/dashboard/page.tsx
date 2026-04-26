@@ -94,11 +94,15 @@ export default function DoctorDashboard() {
     const {
       data: { session },
     } = await supabase.auth.getSession();
+    if (!session) {
+      router.push("/doctor/login");
+      return;
+    }
     const res = await fetch("/api/appointments/cancel", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${session?.access_token ?? ""}`,
+        Authorization: `Bearer ${session.access_token}`,
       },
       body: JSON.stringify({ appointmentId, action }),
     });

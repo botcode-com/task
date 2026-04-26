@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import bcrypt from "bcryptjs";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -92,5 +93,13 @@ const { error: apptError } = await supabase.from("appointments").insert({
 });
 if (apptError) console.error("insert appointment", apptError.message);
 else console.log("created pre-existing appointment");
+
+// Seed admin with bcrypt-hashed password
+const hashedPassword = await bcrypt.hash("admin123", 10);
+const { error: adminError } = await supabase
+  .from("system_admins")
+  .upsert({ email: "admin@test.com", password: hashedPassword }, { onConflict: "email" });
+if (adminError) console.error("upsert admin", adminError.message);
+else console.log("seeded admin@test.com");
 
 console.log("done");

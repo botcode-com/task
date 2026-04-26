@@ -23,21 +23,34 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [appointments, setAppointments] = useState<AdminAppointment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     async function load() {
-      const res = await fetch("/api/admin/appointments");
-      if (!res.ok) {
-        router.push("/admin/login");
-        return;
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/admin/appointments?page=${page}`);
+        if (!res.ok) {
+          router.push("/admin/login");
+          return;
+        }
+        const data = await res.json();
+        if (!cancelled) {
+          setAppointments(data.appointments);
+          setHasMore(data.hasMore);
+        }
+      } catch {
+        if (!cancelled) router.push("/admin/login");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      const data = await res.json();
-      setAppointments(data.appointments);
-      setLoading(false);
     }
 
     load();
-  }, [router]);
+    return () => { cancelled = true; };
+  }, [page, router]);
 
   async function handleLogout() {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -115,6 +128,23 @@ export default function AdminDashboard() {
               </table>
             </div>
           )}
+          <div className="mt-4 flex items-center justify-between">
+            <button
+              onClick={() => setPage((p) => p - 1)}
+              disabled={page === 0}
+              className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="text-sm text-gray-500">Page {page + 1}</span>
+            <button
+              onClick={() => setPage((p) => p + 1)}
+              disabled={!hasMore}
+              className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
         </section>
       </div>
     </main>

@@ -62,6 +62,4 @@ CREATE POLICY "patient_read_own_appointments" ON appointments
 CREATE POLICY "doctor_read_own_appointments" ON appointments
   FOR SELECT USING (auth.uid() = doctor_id);
 
-INSERT INTO system_admins (email, password) VALUES
-  ('admin@test.com', 'admin123')
-ON CONFLICT (email) DO NOTHING;
+-- Admin credentials are seeded via seed.mjs (password is bcrypt-hashed)

@@ -16,7 +16,14 @@ export async function POST(req: NextRequest) {
   } = await supabaseAdmin.auth.getUser(token);
   if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { appointmentId, action } = await req.json();
+  let appointmentId: string, action: string;
+  try {
+    const body = await req.json();
+    appointmentId = body.appointmentId;
+    action = body.action;
+  } catch {
+    return NextResponse.json({ error: "Invalid or missing JSON body" }, { status: 400 });
+  }
   if (!appointmentId || !action)
     return NextResponse.json({ error: "appointmentId and action are required" }, { status: 400 });
   if (!["cancel", "done"].includes(action))
@@ -39,12 +46,25 @@ export async function POST(req: NextRequest) {
   const activeError = validateAppointmentActive(appointment.status as AppointmentStatus);
   if (activeError) return NextResponse.json({ error: activeError }, { status: 409 });
 
+  if (!appointment.slots)
+    return NextResponse.json({ error: "Slot data missing for this appointment" }, { status: 500 });
+
   const startTime = (appointment.slots as { start_time: string }).start_time;
   const timeError = validatePatientCancelTime(startTime, isDoctor);
   if (timeError) return NextResponse.json({ error: timeError }, { status: 409 });
 
   const newStatus = action === "done" ? "done" : "cancelled";
-  await supabaseAdmin.from("appointments").update({ status: newStatus }).eq("id", appointmentId);
+
+  // Conditional update — only updates if the appointment is still active (prevents TOCTOU)
+  const { data: updated } = await supabaseAdmin
+    .from("appointments")
+    .update({ status: newStatus })
+    .eq("id", appointmentId)
+    .eq("status", "active")
+    .select("id")
+    .maybeSingle();
+
+  if (!updated) return NextResponse.json({ error: "Appointment is no longer active" }, { status: 409 });
 
   if (newStatus === "cancelled") {
     await supabaseAdmin.from("slots").update({ is_booked: false }).eq("id", appointment.slot_id);

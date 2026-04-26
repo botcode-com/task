@@ -95,9 +95,15 @@ export default function PatientDashboard() {
     setActionMsg("");
     setBookingSlotId(slotId);
 
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     const res = await fetch("/api/appointments/book", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session?.access_token ?? ""}`,
+      },
       body: JSON.stringify({ slotId, doctorId }),
     });
     const data = await res.json();
@@ -114,9 +120,15 @@ export default function PatientDashboard() {
 
   async function handleCancel(appointmentId: string) {
     setActionMsg("");
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     const res = await fetch("/api/appointments/cancel", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session?.access_token ?? ""}`,
+      },
       body: JSON.stringify({ appointmentId, action: "cancel" }),
     });
     const data = await res.json();

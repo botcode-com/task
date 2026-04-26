@@ -62,4 +62,9 @@ CREATE POLICY "patient_read_own_appointments" ON appointments
 CREATE POLICY "doctor_read_own_appointments" ON appointments
   FOR SELECT USING (auth.uid() = doctor_id);
 
+-- Prevent a patient from having more than one active appointment with the same doctor
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_appointment_patient_doctor
+  ON appointments (patient_id, doctor_id)
+  WHERE status = 'active';
+
 -- Admin credentials are seeded via seed.mjs (password is bcrypt-hashed)

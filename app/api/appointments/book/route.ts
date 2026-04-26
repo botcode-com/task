@@ -3,7 +3,12 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 import { validateNoActiveAppointmentWithDoctor } from "@/lib/appointments";
 
 export async function POST(req: NextRequest) {
-  const token = req.headers.get("authorization")?.replace("Bearer ", "");
+  const authHeader = req.headers.get("authorization") ?? "";
+  const spaceIdx = authHeader.indexOf(" ");
+  const token =
+    spaceIdx !== -1 && authHeader.slice(0, spaceIdx).toLowerCase() === "bearer"
+      ? authHeader.slice(spaceIdx + 1).trim()
+      : null;
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const {
@@ -63,6 +68,10 @@ export async function POST(req: NextRequest) {
 
   if (insertError) {
     await supabaseAdmin.from("slots").update({ is_booked: false }).eq("id", slotId);
+    // Unique constraint violation on (patient_id, doctor_id) WHERE status='active'
+    if (insertError.code === "23505") {
+      return NextResponse.json({ error: "You already have an active appointment with this doctor" }, { status: 409 });
+    }
     return NextResponse.json({ error: insertError.message }, { status: 500 });
   }
 

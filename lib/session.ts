@@ -1,4 +1,4 @@
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8 hours
 
@@ -21,7 +21,9 @@ export function verifyAdminSession(token: string): string | null {
   const payload = token.slice(0, dotIdx);
   const sig = token.slice(dotIdx + 1);
   const expected = createHmac("sha256", getSecret()).update(payload).digest("base64url");
-  if (sig !== expected) return null;
+  const sigBuf = Buffer.from(sig, "base64url");
+  const expectedBuf = Buffer.from(expected, "base64url");
+  if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) return null;
   try {
     const { adminId, exp } = JSON.parse(Buffer.from(payload, "base64url").toString());
     if (Date.now() > exp) return null;

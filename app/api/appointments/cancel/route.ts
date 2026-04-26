@@ -7,7 +7,12 @@ import {
 } from "@/lib/appointments";
 
 export async function POST(req: NextRequest) {
-  const token = req.headers.get("authorization")?.replace("Bearer ", "");
+  const authHeader = req.headers.get("authorization") ?? "";
+  const spaceIdx = authHeader.indexOf(" ");
+  const token =
+    spaceIdx !== -1 && authHeader.slice(0, spaceIdx).toLowerCase() === "bearer"
+      ? authHeader.slice(spaceIdx + 1).trim()
+      : null;
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const {
@@ -67,7 +72,11 @@ export async function POST(req: NextRequest) {
   if (!updated) return NextResponse.json({ error: "Appointment is no longer active" }, { status: 409 });
 
   if (newStatus === "cancelled") {
-    await supabaseAdmin.from("slots").update({ is_booked: false }).eq("id", appointment.slot_id);
+    const { error: slotError } = await supabaseAdmin
+      .from("slots")
+      .update({ is_booked: false })
+      .eq("id", appointment.slot_id);
+    if (slotError) return NextResponse.json({ error: "Failed to release appointment slot" }, { status: 500 });
   }
 
   return NextResponse.json({ success: true, status: newStatus });

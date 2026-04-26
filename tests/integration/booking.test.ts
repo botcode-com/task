@@ -59,12 +59,13 @@ describe("Booking Flow", () => {
     const res = await POST(req);
     const data = await res.json();
 
+    // Capture ID before any assertion so cleanup always runs
+    createdAppointmentId = data.appointment?.id ?? null;
+
     expect(res.status).toBe(200);
     expect(data.appointment).toBeDefined();
     expect(data.appointment.patient_id).toBe(patientId);
     expect(data.appointment.status).toBe("active");
-
-    createdAppointmentId = data.appointment.id;
 
     // Verify the appointment exists in the database
     const { data: dbAppt } = await supabaseAdmin

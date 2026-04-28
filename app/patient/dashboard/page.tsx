@@ -95,9 +95,23 @@ export default function PatientDashboard() {
     setActionMsg("");
     setBookingSlotId(slotId);
 
+    // Get the access token from the session
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session?.access_token) {
+      setActionMsg("Session expired. Please log in again.");
+      setBookingSlotId(null);
+      return;
+    }
+
     const res = await fetch("/api/appointments/book", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
       body: JSON.stringify({ slotId, doctorId }),
     });
     const data = await res.json();
@@ -114,9 +128,23 @@ export default function PatientDashboard() {
 
   async function handleCancel(appointmentId: string) {
     setActionMsg("");
+
+    // Get the access token from the session
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session?.access_token) {
+      setActionMsg("Session expired. Please log in again.");
+      return;
+    }
+
     const res = await fetch("/api/appointments/cancel", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
       body: JSON.stringify({ appointmentId, action: "cancel" }),
     });
     const data = await res.json();

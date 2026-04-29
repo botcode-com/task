@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import bcrypt from "bcryptjs";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -119,9 +120,11 @@ for (const patient of patients) {
 
 // Create admin users
 for (const admin of admins) {
+  const hashedPassword = await bcrypt.hash(admin.password, 10);
+  
   const { error: e } = await supabase.from("system_admins").insert({
     email: admin.email,
-    password: admin.password,
+    password: hashedPassword,
   }).select();
   if (e) {
     if (e.message.includes("duplicate")) {

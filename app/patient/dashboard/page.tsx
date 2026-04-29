@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { authenticatedFetch, SessionExpiredError } from "@/lib/api-client";
 
 type Patient = {
   id: string;
@@ -95,69 +96,56 @@ export default function PatientDashboard() {
     setActionMsg("");
     setBookingSlotId(slotId);
 
-    // Get the access token from the session
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    try {
+      const res = await authenticatedFetch("/api/appointments/book", {
+        method: "POST",
+        body: JSON.stringify({ slotId, doctorId }),
+      });
+      const data = await res.json();
 
-    if (!session?.access_token) {
-      setActionMsg("Session expired. Please log in again.");
+      if (res.ok) {
+        setActionMsg("Appointment booked successfully!");
+        setAvailableSlots((prev) => prev.filter((s) => s.id !== slotId));
+      } else {
+        setActionMsg(data.error ?? "Booking failed.");
+      }
+    } catch (err) {
+      if (err instanceof SessionExpiredError) {
+        setActionMsg(err.message);
+      } else {
+        setActionMsg("An error occurred. Please try again.");
+      }
+    } finally {
       setBookingSlotId(null);
-      return;
     }
-
-    const res = await fetch("/api/appointments/book", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ slotId, doctorId }),
-    });
-    const data = await res.json();
-
-    if (res.ok) {
-      setActionMsg("Appointment booked successfully!");
-      setAvailableSlots((prev) => prev.filter((s) => s.id !== slotId));
-    } else {
-      setActionMsg(data.error ?? "Booking failed.");
-    }
-
-    setBookingSlotId(null);
   }
 
   async function handleCancel(appointmentId: string) {
     setActionMsg("");
 
-    // Get the access token from the session
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    try {
+      const res = await authenticatedFetch("/api/appointments/cancel", {
+        method: "POST",
+        body: JSON.stringify({ appointmentId, action: "cancel" }),
+      });
+      const data = await res.json();
 
-    if (!session?.access_token) {
-      setActionMsg("Session expired. Please log in again.");
-      return;
-    }
-
-    const res = await fetch("/api/appointments/cancel", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ appointmentId, action: "cancel" }),
-    });
-    const data = await res.json();
-
-    if (res.ok) {
-      setActionMsg("Appointment cancelled.");
-      setMyAppointments((prev) =>
-        prev.map((a) =>
-          a.id === appointmentId ? { ...a, status: "cancelled" } : a
-        )
-      );
-    } else {
-      setActionMsg(data.error ?? "Cancellation failed.");
+      if (res.ok) {
+        setActionMsg("Appointment cancelled.");
+        setMyAppointments((prev) =>
+          prev.map((a) =>
+            a.id === appointmentId ? { ...a, status: "cancelled" } : a
+          )
+        );
+      } else {
+        setActionMsg(data.error ?? "Cancellation failed.");
+      }
+    } catch (err) {
+      if (err instanceof SessionExpiredError) {
+        setActionMsg(err.message);
+      } else {
+        setActionMsg("An error occurred. Please try again.");
+      }
     }
   }
 

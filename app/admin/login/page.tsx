@@ -31,9 +31,7 @@ export default function AdminLogin() {
       }
 
       const data = await res.json();
-      localStorage.setItem("adminEmail", data.admin.email);
-      localStorage.setItem("adminId", data.admin.id);
-
+      // Session cookie is set server-side, just redirect
       router.push("/admin/dashboard");
     } catch (err) {
       setError("An error occurred. Please try again.");

@@ -41,27 +41,33 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     async function load() {
-      // Check if admin is logged in
-      const email = localStorage.getItem("adminEmail");
-      if (!email) {
+      try {
+        // Verify session via API (server-side verified)
+        const sessionRes = await fetch("/api/admin/verify-session");
+        if (!sessionRes.ok) {
+          router.push("/admin/login");
+          return;
+        }
+
+        const sessionData = await sessionRes.json();
+        setAdminEmail(sessionData.email);
+
+        // Fetch all appointments
+        const { data: apptData, error } = await supabase
+          .from("appointments")
+          .select(
+            "id, status, created_at, patients(name, email), doctors(name, specialty), slots(start_time, end_time)"
+          )
+          .order("created_at", { ascending: false });
+
+        if (!error) {
+          setAppointments((apptData as Appointment[]) ?? []);
+        }
+      } catch (err) {
         router.push("/admin/login");
-        return;
+      } finally {
+        setLoading(false);
       }
-
-      setAdminEmail(email);
-
-      // Fetch all appointments
-      const { data: apptData, error } = await supabase
-        .from("appointments")
-        .select(
-          "id, status, created_at, patients(name, email), doctors(name, specialty), slots(start_time, end_time)"
-        )
-        .order("created_at", { ascending: false });
-
-      if (!error) {
-        setAppointments((apptData as Appointment[]) ?? []);
-      }
-      setLoading(false);
     }
 
     load();
@@ -69,8 +75,6 @@ export default function AdminDashboard() {
 
   async function handleLogout() {
     await fetch("/api/admin/logout", { method: "POST" });
-    localStorage.removeItem("adminEmail");
-    localStorage.removeItem("adminId");
     router.push("/admin/login");
   }
 

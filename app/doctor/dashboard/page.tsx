@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { authenticatedFetch, SessionExpiredError } from "@/lib/api-client";
 
 type Doctor = {
   id: string;
@@ -92,36 +93,30 @@ export default function DoctorDashboard() {
   ) {
     setActionMsg("");
 
-    // Get the access token from the session
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
-    if (!session?.access_token) {
-      setActionMsg("Session expired. Please log in again.");
-      return;
-    }
-
-    const res = await fetch("/api/appointments/cancel", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ appointmentId, action }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setActionMsg("Updated successfully.");
-      setAppointments((prev) =>
-        prev.map((a) =>
-          a.id === appointmentId
-            ? { ...a, status: action === "done" ? "done" : "cancelled" }
-            : a
+    try {
+      const res = await authenticatedFetch("/api/appointments/cancel", {
+        method: "POST",
+        body: JSON.stringify({ appointmentId, action }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setActionMsg("Updated successfully.");
+        setAppointments((prev) =>
+          prev.map((a) =>
+            a.id === appointmentId
+              ? { ...a, status: action === "done" ? "done" : "cancelled" }
+              : a
         )
       );
-    } else {
-      setActionMsg(data.error ?? "Something went wrong.");
+      } else {
+        setActionMsg(data.error ?? "Something went wrong.");
+      }
+    } catch (err) {
+      if (err instanceof SessionExpiredError) {
+        setActionMsg(err.message);
+      } else {
+        setActionMsg("An error occurred. Please try again.");
+      }
     }
   }
 

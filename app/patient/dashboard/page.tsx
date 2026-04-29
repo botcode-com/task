@@ -98,14 +98,19 @@ export default function PatientDashboard() {
     const res = await fetch("/api/appointments/book", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slotId, doctorId }),
+      body: JSON.stringify({slotId,doctorId,patientId: patient?.id,}),
     });
     const data = await res.json();
 
     if (res.ok) {
-      setActionMsg("Appointment booked successfully!");
-      setAvailableSlots((prev) => prev.filter((s) => s.id !== slotId));
-    } else {
+  setActionMsg("Appointment booked successfully!");
+
+  setAvailableSlots((prev) =>
+    prev.filter((s) => s.id !== slotId)
+  );
+
+  window.location.reload();
+} else {
       setActionMsg(data.error ?? "Booking failed.");
     }
 
@@ -117,7 +122,11 @@ export default function PatientDashboard() {
     const res = await fetch("/api/appointments/cancel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appointmentId, action: "cancel" }),
+      body: JSON.stringify({
+  appointmentId,
+  action: "cancel",
+  patientId: patient?.id,
+}),
     });
     const data = await res.json();
 

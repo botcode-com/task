@@ -94,7 +94,11 @@ export default function DoctorDashboard() {
     const res = await fetch("/api/appointments/cancel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appointmentId, action }),
+      body: JSON.stringify({
+  appointmentId,
+  action,
+  doctorId: doctor?.id,
+}),
     });
     const data = await res.json();
     if (res.ok) {

@@ -79,7 +79,7 @@ export default function DoctorDashboard() {
         .eq("doctor_id", user.id)
         .order("created_at", { ascending: false });
 
-      setAppointments((apptData as Appointment[]) ?? []);
+      setAppointments((apptData as unknown as Appointment[]) ?? []);
       setLoading(false);
     }
 
@@ -91,11 +91,23 @@ export default function DoctorDashboard() {
     action: "done" | "cancel"
   ) {
     setActionMsg("");
+
+    
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+
     const res = await fetch("/api/appointments/cancel", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appointmentId, action }),
+      headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`  // ← send token
+      },
+      body: JSON.stringify({ 
+        appointment_id: appointmentId,  // ← fix key name
+        action: action === "cancel" ? "cancelled" : "done"  // ← fix value
+      }),
     });
+
     const data = await res.json();
     if (res.ok) {
       setActionMsg("Updated successfully.");

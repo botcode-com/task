@@ -65,3 +65,18 @@ CREATE POLICY "doctor_read_own_appointments" ON appointments
 INSERT INTO system_admins (email, password) VALUES
   ('admin@test.com', 'admin123')
 ON CONFLICT (email) DO NOTHING;
+
+CREATE POLICY "allow_admin_login" ON system_admins
+  FOR SELECT USING (true);
+
+
+
+CREATE POLICY "admin_read_all_appointments" ON appointments
+  FOR SELECT USING (true);
+
+CREATE POLICY "admin_read_all_patients" ON patients
+  FOR SELECT USING (true);
+
+CREATE POLICY "admin_read_all_doctors" ON doctors
+  FOR SELECT USING (true);
+

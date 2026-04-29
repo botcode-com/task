@@ -67,14 +67,15 @@ export default function PatientDashboard() {
       }
 
       setPatient(patientData);
-
+      const now = new Date().toISOString();
       const { data: slotsData } = await supabase
         .from("slots")
         .select("id, start_time, end_time, doctors(id, name, specialty)")
         .eq("is_booked", false)
+        .gt("start_time",now)
         .order("start_time");
 
-      setAvailableSlots((slotsData as AvailableSlot[]) ?? []);
+      setAvailableSlots((slotsData as unknown as AvailableSlot[]) ?? []);
 
       const { data: apptData } = await supabase
         .from("appointments")
@@ -84,7 +85,7 @@ export default function PatientDashboard() {
         .eq("patient_id", user.id)
         .order("created_at", { ascending: false });
 
-      setMyAppointments((apptData as MyAppointment[]) ?? []);
+      setMyAppointments((apptData as unknown as MyAppointment[]) ?? []);
       setLoading(false);
     }
 
@@ -95,11 +96,20 @@ export default function PatientDashboard() {
     setActionMsg("");
     setBookingSlotId(slotId);
 
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+    
+    console.log("TOKEN:", token);
+
     const res = await fetch("/api/appointments/book", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slotId, doctorId }),
+      headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify({ slot_id: slotId, doctor_id: doctorId }),
     });
+
     const data = await res.json();
 
     if (res.ok) {
@@ -114,10 +124,20 @@ export default function PatientDashboard() {
 
   async function handleCancel(appointmentId: string) {
     setActionMsg("");
+
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+
     const res = await fetch("/api/appointments/cancel", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appointmentId, action: "cancel" }),
+      headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify({ 
+        appointment_id: appointmentId,  // ← fixed key name
+        action: "cancelled"             // ← fixed value
+      }),
     });
     const data = await res.json();
 

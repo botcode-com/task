@@ -99,7 +99,7 @@ export default function PatientDashboard() {
     const { data: { session } } = await supabase.auth.getSession();
     const token = session?.access_token;
     
-    console.log("TOKEN:", token);
+    
 
     const res = await fetch("/api/appointments/book", {
       method: "POST",

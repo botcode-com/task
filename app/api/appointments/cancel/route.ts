@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
       const now = new Date();
       const diffHours = (slotStart.getTime() - now.getTime()) / (1000 * 60 * 60);
 
-      if (diffHours > 0 &&diffHours < 1) {
+      if (diffHours < 1) {
         return NextResponse.json(
           { error: "Cannot cancel appointment starting in less than 1 hour" },
           { status: 409 }

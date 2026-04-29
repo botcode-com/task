@@ -80,3 +80,6 @@ CREATE POLICY "admin_read_all_patients" ON patients
 CREATE POLICY "admin_read_all_doctors" ON doctors
   FOR SELECT USING (true);
 
+
+CREATE POLICY "admin_read_all_slots" ON slots
+  FOR SELECT USING (true);

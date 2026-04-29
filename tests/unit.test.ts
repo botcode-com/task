@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, it, expect } from "@jest/globals";
+import { describe, it, expect } from "@jest/globals";
 
 function isSlotBooked(isBooked: boolean): boolean {
   return isBooked;
@@ -15,7 +15,7 @@ function canCancelAppointment(
   if (role === "patient") {
     const now = new Date();
     const diffHours = (slotStartTime.getTime() - now.getTime()) / (1000 * 60 * 60);
-    if (diffHours > 0 && diffHours < 1) {
+    if (diffHours < 1) {
       return { allowed: false, reason: "Cannot cancel appointment starting in less than 1 hour" };
     }
   }
@@ -68,11 +68,17 @@ describe("Test 2: Cannot cancel done or cancelled appointment", () => {
 
 describe("Test 3: 1 hour cancellation rule", () => {
   const soonSlot = new Date(Date.now() + 30 * 60 * 1000);
+  const pastSlot = new Date(Date.now() - 2 * 60 * 60 * 1000);
 
   it("should block patient from cancelling within 1 hour", () => {
     const result = canCancelAppointment("active", soonSlot, "patient");
     expect(result.allowed).toBe(false);
     expect(result.reason).toContain("less than 1 hour");
+  });
+
+  it("should block patient from cancelling an already started appointment", () => {
+    const result = canCancelAppointment("active", pastSlot, "patient");
+    expect(result.allowed).toBe(false);
   });
 
   it("should allow doctor to cancel within 1 hour", () => {

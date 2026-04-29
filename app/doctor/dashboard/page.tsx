@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { authenticatedFetch, SessionExpiredError } from "@/lib/api-client";
 
 type Doctor = {
   id: string;
@@ -91,23 +92,31 @@ export default function DoctorDashboard() {
     action: "done" | "cancel"
   ) {
     setActionMsg("");
-    const res = await fetch("/api/appointments/cancel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appointmentId, action }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setActionMsg("Updated successfully.");
-      setAppointments((prev) =>
-        prev.map((a) =>
-          a.id === appointmentId
-            ? { ...a, status: action === "done" ? "done" : "cancelled" }
-            : a
+
+    try {
+      const res = await authenticatedFetch("/api/appointments/cancel", {
+        method: "POST",
+        body: JSON.stringify({ appointmentId, action }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setActionMsg("Updated successfully.");
+        setAppointments((prev) =>
+          prev.map((a) =>
+            a.id === appointmentId
+              ? { ...a, status: action === "done" ? "done" : "cancelled" }
+              : a
         )
       );
-    } else {
-      setActionMsg(data.error ?? "Something went wrong.");
+      } else {
+        setActionMsg(data.error ?? "Something went wrong.");
+      }
+    } catch (err) {
+      if (err instanceof SessionExpiredError) {
+        setActionMsg(err.message);
+      } else {
+        setActionMsg("An error occurred. Please try again.");
+      }
     }
   }
 

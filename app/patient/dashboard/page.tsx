@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { authenticatedFetch, SessionExpiredError } from "@/lib/api-client";
 
 type Patient = {
   id: string;
@@ -95,41 +96,56 @@ export default function PatientDashboard() {
     setActionMsg("");
     setBookingSlotId(slotId);
 
-    const res = await fetch("/api/appointments/book", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slotId, doctorId }),
-    });
-    const data = await res.json();
+    try {
+      const res = await authenticatedFetch("/api/appointments/book", {
+        method: "POST",
+        body: JSON.stringify({ slotId, doctorId }),
+      });
+      const data = await res.json();
 
-    if (res.ok) {
-      setActionMsg("Appointment booked successfully!");
-      setAvailableSlots((prev) => prev.filter((s) => s.id !== slotId));
-    } else {
-      setActionMsg(data.error ?? "Booking failed.");
+      if (res.ok) {
+        setActionMsg("Appointment booked successfully!");
+        setAvailableSlots((prev) => prev.filter((s) => s.id !== slotId));
+      } else {
+        setActionMsg(data.error ?? "Booking failed.");
+      }
+    } catch (err) {
+      if (err instanceof SessionExpiredError) {
+        setActionMsg(err.message);
+      } else {
+        setActionMsg("An error occurred. Please try again.");
+      }
+    } finally {
+      setBookingSlotId(null);
     }
-
-    setBookingSlotId(null);
   }
 
   async function handleCancel(appointmentId: string) {
     setActionMsg("");
-    const res = await fetch("/api/appointments/cancel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appointmentId, action: "cancel" }),
-    });
-    const data = await res.json();
 
-    if (res.ok) {
-      setActionMsg("Appointment cancelled.");
-      setMyAppointments((prev) =>
-        prev.map((a) =>
-          a.id === appointmentId ? { ...a, status: "cancelled" } : a
-        )
-      );
-    } else {
-      setActionMsg(data.error ?? "Cancellation failed.");
+    try {
+      const res = await authenticatedFetch("/api/appointments/cancel", {
+        method: "POST",
+        body: JSON.stringify({ appointmentId, action: "cancel" }),
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        setActionMsg("Appointment cancelled.");
+        setMyAppointments((prev) =>
+          prev.map((a) =>
+            a.id === appointmentId ? { ...a, status: "cancelled" } : a
+          )
+        );
+      } else {
+        setActionMsg(data.error ?? "Cancellation failed.");
+      }
+    } catch (err) {
+      if (err instanceof SessionExpiredError) {
+        setActionMsg(err.message);
+      } else {
+        setActionMsg("An error occurred. Please try again.");
+      }
     }
   }
 

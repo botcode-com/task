@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import bcrypt from "bcryptjs";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -17,6 +18,10 @@ const patients = [
   { email: "patient3@test.com", password: "patient123", name: "Patient 3" },
 ];
 
+const admins = [
+  { email: "admin@test.com", password: "admin123" },
+];
+
 const doctorIds = {};
 const patientIds = {};
 
@@ -26,18 +31,45 @@ for (const doctor of doctors) {
     password: doctor.password,
     email_confirm: true,
   });
-  if (error) { console.error("create user", doctor.email, error.message); continue; }
+  
+  let userId;
+  if (error) {
+    if (error.message.includes("already been registered")) {
+      // User already exists, fetch their ID
+      const { data: { users }, error: listError } = await supabase.auth.admin.listUsers();
+      const existingUser = users?.find(u => u.email === doctor.email);
+      if (existingUser) {
+        userId = existingUser.id;
+        console.log("found existing user", doctor.email);
+      } else {
+        console.error("could not find existing user", doctor.email, error.message);
+        continue;
+      }
+    } else {
+      console.error("create user", doctor.email, error.message);
+      continue;
+    }
+  } else {
+    userId = data.user.id;
+  }
 
-  doctorIds[doctor.email] = data.user.id;
+  doctorIds[doctor.email] = userId;
 
   const { error: e } = await supabase.from("doctors").insert({
-    id: data.user.id,
+    id: userId,
     name: doctor.name,
     email: doctor.email,
     specialty: doctor.specialty,
-  });
-  if (e) console.error("insert doctor", doctor.email, e.message);
-  else console.log("created", doctor.email);
+  }).select();
+  if (e) {
+    if (e.message.includes("duplicate")) {
+      console.log("doctor already exists", doctor.email);
+    } else {
+      console.error("insert doctor", doctor.email, e.message);
+    }
+  } else {
+    console.log("created", doctor.email);
+  }
 }
 
 for (const patient of patients) {
@@ -46,17 +78,63 @@ for (const patient of patients) {
     password: patient.password,
     email_confirm: true,
   });
-  if (error) { console.error("create user", patient.email, error.message); continue; }
+  
+  let userId;
+  if (error) {
+    if (error.message.includes("already been registered")) {
+      // User already exists, fetch their ID
+      const { data: { users }, error: listError } = await supabase.auth.admin.listUsers();
+      const existingUser = users?.find(u => u.email === patient.email);
+      if (existingUser) {
+        userId = existingUser.id;
+        console.log("found existing user", patient.email);
+      } else {
+        console.error("could not find existing user", patient.email, error.message);
+        continue;
+      }
+    } else {
+      console.error("create user", patient.email, error.message);
+      continue;
+    }
+  } else {
+    userId = data.user.id;
+  }
 
-  patientIds[patient.email] = data.user.id;
+  patientIds[patient.email] = userId;
 
   const { error: e } = await supabase.from("patients").insert({
-    id: data.user.id,
+    id: userId,
     name: patient.name,
     email: patient.email,
-  });
-  if (e) console.error("insert patient", patient.email, e.message);
-  else console.log("created", patient.email);
+  }).select();
+  if (e) {
+    if (e.message.includes("duplicate")) {
+      console.log("patient already exists", patient.email);
+    } else {
+      console.error("insert patient", patient.email, e.message);
+    }
+  } else {
+    console.log("created", patient.email);
+  }
+}
+
+// Create admin users
+for (const admin of admins) {
+  const hashedPassword = await bcrypt.hash(admin.password, 10);
+  
+  const { error: e } = await supabase.from("system_admins").insert({
+    email: admin.email,
+    password: hashedPassword,
+  }).select();
+  if (e) {
+    if (e.message.includes("duplicate")) {
+      console.log("admin already exists", admin.email);
+    } else {
+      console.error("insert admin", admin.email, e.message);
+    }
+  } else {
+    console.log("created admin", admin.email);
+  }
 }
 
 const d1 = doctorIds["doctor1@test.com"];

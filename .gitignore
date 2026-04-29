@@ -5,7 +5,7 @@
 node_modules/
 .next/
 out/
-
+.claude
 .DS_Store
 *.pem
 npm-debug.log*

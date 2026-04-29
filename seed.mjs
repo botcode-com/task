@@ -79,6 +79,14 @@ const { data: slots, error: slotsError } = await supabase.from("slots").insert([
   { doctor_id: d3, start_time: "2026-05-07 10:00:00+00", end_time: "2026-05-07 11:00:00+00", is_booked: false },
 ]).select();
 
+// Seed admin — password is bcrypt hash of "admin123" (cost 10), pre-computed
+const ADMIN_PASSWORD_HASH = "$2b$10$NmgnMhacdKYuHL6fWmsKYOAPkkUVfyXNWdjfp8bHQWd8aB08VX6qa";
+const { error: adminError } = await supabase
+  .from("system_admins")
+  .upsert({ email: "admin@test.com", password: ADMIN_PASSWORD_HASH }, { onConflict: "email" });
+if (adminError) console.error("upsert admin", adminError.message);
+else console.log("seeded admin@test.com");
+
 if (slotsError) { console.error("insert slots", slotsError.message); process.exit(1); }
 console.log("created slots");
 

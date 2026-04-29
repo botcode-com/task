@@ -38,7 +38,7 @@ export default function PatientLogin() {
       setLoading(false);
       return;
     }
-
+    localStorage.setItem("patient_id", authData.user.id);
     router.push("/patient/dashboard");
   }
 

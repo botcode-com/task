@@ -22,8 +22,8 @@ type Appointment = {
   id: string;
   status: "active" | "done" | "cancelled";
   created_at: string;
-  patients: { name: string };
-  slots: { start_time: string; end_time: string };
+  patient: { name: string };
+  slot: { start_time: string; end_time: string };
 };
 
 function formatDateTime(iso: string) {
@@ -74,12 +74,34 @@ export default function DoctorDashboard() {
       setSlots(slotData ?? []);
 
       const { data: apptData } = await supabase
-        .from("appointments")
-        .select("id, status, created_at, patients(name), slots(start_time, end_time)")
-        .eq("doctor_id", user.id)
-        .order("created_at", { ascending: false });
+  .from("appointments")
+  .select(`
+    id,
+    status,
+    created_at,
+    patient_id,
+    slot_id,
+    slot:slots(start_time, end_time)
+  `)
+  .eq("doctor_id", user.id)
+  .order("created_at", { ascending: false });
 
-      setAppointments((apptData as Appointment[]) ?? []);
+  const enrichedAppointments = await Promise.all(
+  (apptData ?? []).map(async (appt: any) => {
+    const { data: patient } = await supabase
+      .from("patients")
+      .select("name")
+      .eq("id", appt.patient_id)
+      .single();
+
+    return {
+      ...appt,
+      patient: { name: patient?.name || "Unknown" },
+    };
+  })
+);
+
+      setAppointments(enrichedAppointments);
       setLoading(false);
     }
 
@@ -205,9 +227,9 @@ export default function DoctorDashboard() {
                 <tbody className="divide-y">
                   {appointments.map((appt) => (
                     <tr key={appt.id}>
-                      <td className="px-4 py-3">{appt.patients?.name}</td>
+                      <td className="px-4 py-3">{appt.patient?.name}</td>
                       <td className="px-4 py-3">
-                        {formatDateTime(appt.slots?.start_time)}
+                        {formatDateTime(appt.slot?.start_time)}
                       </td>
                       <td className="px-4 py-3">
                         <span

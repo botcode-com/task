@@ -91,26 +91,49 @@ export default function PatientDashboard() {
     load();
   }, [router]);
 
-  async function handleBook(slotId: string, doctorId: string) {
-    setActionMsg("");
-    setBookingSlotId(slotId);
+async function handleBook(slotId: string) {
+  setActionMsg("");
+  setBookingSlotId(slotId);
 
-    const res = await fetch("/api/appointments/book", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slotId, doctorId }),
-    });
-    const data = await res.json();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-    if (res.ok) {
-      setActionMsg("Appointment booked successfully!");
-      setAvailableSlots((prev) => prev.filter((s) => s.id !== slotId));
-    } else {
-      setActionMsg(data.error ?? "Booking failed.");
-    }
-
+  if (!user) {
+    setActionMsg("User not logged in");
     setBookingSlotId(null);
+    return;
   }
+
+  console.log("Sending:", {
+    slot_id: slotId,
+    patient_id: user.id,
+  });
+
+  const res = await fetch("/api/appointments/book", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    slot_id: slotId,
+    patient_id: user.id, // ⭐ REQUIRED
+  }),
+});
+
+  const data = await res.json();
+  console.log("Response:", data);
+
+  if (res.ok) {
+    setActionMsg("Appointment booked successfully!");
+    setAvailableSlots((prev) => prev.filter((s) => s.id !== slotId));
+  } else {
+    setActionMsg(data.error ?? "Booking failed.");
+  }
+
+  setBookingSlotId(null);
+}
+
 
   async function handleCancel(appointmentId: string) {
     setActionMsg("");
@@ -196,7 +219,7 @@ export default function PatientDashboard() {
                       <td className="px-4 py-3">
                         <button
                           onClick={() =>
-                            handleBook(slot.id, slot.doctors?.id)
+                            handleBook(slot.id)
                           }
                           disabled={bookingSlotId === slot.id}
                           className="rounded bg-green-600 px-3 py-1 text-xs text-white hover:bg-green-700 disabled:opacity-50"
